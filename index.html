@@ -35,10 +35,11 @@
             -webkit-tap-highlight-color: transparent;
         }
 
-        body {
-            background: transparent;
+        html, body {
+            background: transparent !important;
             color: var(--text-main);
             min-height: 100vh;
+            width: 100%;
             display: flex;
             flex-direction: column;
             justify-content: center;
@@ -47,7 +48,7 @@
             overflow: hidden;
         }
 
-        /* Fixed Notepad Dimensions: Wider on Mobile (up to 420px), Fixed Cap on Desktop */
+        /* Compact Single-Card Carousel Stage */
         .stage-container {
             width: 96vw;
             max-width: 420px;
@@ -56,6 +57,7 @@
             flex-direction: column;
             align-items: center;
             justify-content: center;
+            background: transparent;
         }
 
         .carousel-viewport {
@@ -141,7 +143,6 @@
             pointer-events: none;
         }
 
-        /* Emergency Priority Badge with Ambulance Siren Blink */
         .emergency-ribbon {
             display: inline-flex;
             align-items: center;
@@ -167,7 +168,7 @@
             display: inline-block;
         }
 
-        /* Interactive Thumbtack Pin ("മൊട്ട്") */
+        /* Interactive Thumbtack Pin */
         .pin-trigger {
             position: absolute;
             top: -14px;
@@ -188,7 +189,6 @@
             transform: translateX(-50%) scale(1.15);
         }
 
-        /* Action Dock Opened by Tapping the Pin */
         .pin-menu {
             display: none;
             position: absolute;
@@ -267,7 +267,6 @@
             animation: ambulanceSirenPulse 0.85s infinite alternate;
         }
 
-        /* Clean Legible Typography */
         .note-scroll-area {
             overflow-y: auto;
             flex-grow: 1;
@@ -328,7 +327,6 @@
             background: rgba(0, 0, 0, 0.14);
         }
 
-        /* Plus (+) Button Embedded Inside the Paper Card */
         .card-plus-btn {
             position: absolute;
             bottom: 12px;
@@ -354,7 +352,6 @@
             transform: scale(1.1);
         }
 
-        /* Swipe Dots Indicator */
         .carousel-dots {
             display: flex;
             justify-content: center;
@@ -379,7 +376,7 @@
             background: linear-gradient(90deg, var(--brand-green), var(--brand-blue));
         }
 
-        /* Full Workspace Modal (Opened Only When + or Edit is Tapped) */
+        /* Full Workspace Modal */
         .modal-overlay {
             position: fixed;
             inset: 0;
@@ -412,7 +409,6 @@
             border-color: rgba(0, 0, 0, 0.15);
         }
 
-        /* Brand & Tools Header Inside Full Modal */
         .modal-brand-bar {
             display: flex;
             justify-content: space-between;
@@ -793,7 +789,7 @@
             border: 1px solid var(--glass-border);
         }
 
-        /* Yellow Sticky-Note Popup Queue Container */
+        /* Sticky-Note Notification Queue Stack */
         #notification-queue-container {
             position: fixed;
             top: 10px;
@@ -1009,7 +1005,6 @@
 </head>
 <body>
 
-<!-- Compact Single-Card Carousel Stage (Transparent Background, No Top Bars) -->
 <div class="stage-container">
     <div class="carousel-viewport" id="carousel-viewport" onscroll="updateActiveDot()"></div>
     <div class="carousel-dots" id="carousel-dots"></div>
@@ -1021,12 +1016,11 @@
 <!-- Sticky Notification Queue Container -->
 <div id="notification-queue-container"></div>
 
-<!-- Full Workspace Modal (Shown Only When + on the Card or Edit is Clicked) -->
+<!-- Full Workspace Modal -->
 <div class="modal-overlay" id="note-modal" onclick="handleOverlayClick(event)">
     <div class="modal-content">
         <input type="hidden" id="edit-id">
 
-        <!-- Brand, Clock, JSON Backup & Theme Bar Inside Modal -->
         <div class="modal-brand-bar">
             <div class="brand-section">
                 <div class="brand-logo-wrap" onclick="promptLogoChange()" title="Change Logo">
@@ -1081,7 +1075,6 @@
             <textarea id="note-text" class="uppercase-input" placeholder="WRITE YOUR NOTE HERE..." oninput="this.value = this.value.toUpperCase()"></textarea>
         </div>
 
-        <!-- Emergency Priority + Reminder Date/Time -->
         <div class="priority-reminder-box">
             <div class="emergency-toggle-row">
                 <label class="emergency-label">
@@ -1095,7 +1088,6 @@
             </div>
         </div>
 
-        <!-- Note Color Picker -->
         <div class="color-control-row">
             <button type="button" class="btn-color-trigger" onclick="toggleColorPopover(event)">
                 <span class="current-color-dot" id="current-color-dot" style="background: #fef08a;"></span>
@@ -1111,7 +1103,6 @@
             </div>
         </div>
 
-        <!-- WhatsApp Contact Box -->
         <div class="wa-contact-box">
             <div class="wa-grid">
                 <div>
@@ -1143,7 +1134,7 @@
     </div>
 </div>
 
-<!-- Quick Reminder Dialog from Pin ("മൊട്ട്") -->
+<!-- Quick Reminder Dialog -->
 <div class="dialog-overlay" id="reminder-modal">
     <div class="dialog-box">
         <h3>Reminder & Priority</h3>
@@ -1234,16 +1225,18 @@
     let sharedAudioCtx = null;
     let activeQueue = [];
 
-    // Register Service Worker for Background Notifications
+    // Register Service Worker for Background Notifications & Click Focus
     if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
-            navigator.serviceWorker.register('data:text/javascript;charset=utf-8,' + encodeURIComponent(`
+            const swCode = `
+                self.addEventListener('install', () => self.skipWaiting());
+                self.addEventListener('activate', e => e.waitUntil(clients.claim()));
                 self.addEventListener('push', event => {
                     const data = event.data ? event.data.json() : {};
                     event.waitUntil(
                         self.registration.showNotification(data.title || 'DiGi Note', {
                             body: data.body || '',
-                            icon: '/favicon.ico',
+                            requireInteraction: true,
                             data: { url: self.location.origin }
                         })
                     );
@@ -1251,33 +1244,38 @@
                 self.addEventListener('notificationclick', event => {
                     event.notification.close();
                     event.waitUntil(
-                        clients.openWindow(event.notification.data.url)
+                        clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clientList => {
+                            for (const client of clientList) {
+                                if ('focus' in client) return client.focus();
+                            }
+                            if (clients.openWindow) return clients.openWindow('./');
+                        })
                     );
                 });
-            `)).catch(() => {});
+            `;
+            navigator.serviceWorker.register('data:text/javascript;charset=utf-8,' + encodeURIComponent(swCode)).catch(() => {});
         });
     }
 
-    // Request Notification Permission on App Load
+    // Request Notification Permission on First App Load
     document.addEventListener('DOMContentLoaded', () => {
         if ('Notification' in window && Notification.permission === 'default') {
             setTimeout(() => {
-                Notification.requestPermission();
-            }, 1000);
+                Notification.requestPermission().then(perm => {
+                    if (perm === 'granted') {
+                        showToast('Background Notifications Enabled!');
+                    }
+                });
+            }, 800);
         }
     });
 
-    // Realistic Book Page-Flip Sound Effect
     function playPageFlipSound() {
         try {
             const AudioCtx = window.AudioContext || window.webkitAudioContext;
             if (!AudioCtx) return;
-            if (!sharedAudioCtx) {
-                sharedAudioCtx = new AudioCtx();
-            }
-            if (sharedAudioCtx.state === 'suspended') {
-                sharedAudioCtx.resume();
-            }
+            if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+            if (sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume();
 
             const ctx = sharedAudioCtx;
             const duration = 0.24;
@@ -1325,6 +1323,7 @@
                     isEmergency: false,
                     reminderTime: null,
                     reminderTriggered: false,
+                    emergencyLastShown: 0,
                     waName: '',
                     waNumber: '',
                     createdAt: Date.now()
@@ -1565,6 +1564,7 @@
                     }
                 }
                 renderNotes();
+                checkReminders();
                 closeBackupModal();
                 showToast('JSON Notes Loaded!');
             } catch (err) {
@@ -1658,6 +1658,7 @@
                 isEmergency,
                 reminderTime,
                 reminderTriggered: reminderTime !== n.reminderTime ? false : n.reminderTriggered,
+                emergencyLastShown: isEmergency ? 0 : (n.emergencyLastShown || 0),
                 color: selectedColor,
                 waName,
                 waNumber,
@@ -1673,6 +1674,7 @@
                 isEmergency,
                 reminderTime,
                 reminderTriggered: false,
+                emergencyLastShown: 0,
                 color: selectedColor,
                 waName,
                 waNumber,
@@ -1684,6 +1686,7 @@
         saveNotes(notes);
         closeModal();
         renderNotes();
+        checkReminders();
     }
 
     function openReminderModal(id) {
@@ -1721,11 +1724,13 @@
             ...n,
             isEmergency: isEmerg,
             reminderTime: dtVal,
-            reminderTriggered: false
+            reminderTriggered: false,
+            emergencyLastShown: 0
         } : n);
         saveNotes(notes);
         closeReminderModal();
         renderNotes();
+        checkReminders();
         showToast(isEmerg ? 'Emergency Priority Set!' : 'Reminder Saved!');
     }
 
@@ -1735,37 +1740,39 @@
             ...n,
             isEmergency: false,
             reminderTime: null,
-            reminderTriggered: false
+            reminderTriggered: false,
+            emergencyLastShown: 0
         } : n);
         saveNotes(notes);
+        dismissStickyAlert(id);
         closeReminderModal();
         renderNotes();
         showToast('Reminder Cleared!');
     }
 
-    // Advanced Notification Queue & Persistent Emergency Alerting
+    // Check Reminders & Repeat Emergency Alerts Every 1 Minute
     function checkReminders() {
         const nowMs = Date.now();
         let notes = getNotes();
         let changed = false;
 
         notes.forEach(n => {
-            if (n.reminderTime || n.isEmergency) {
+            if (n.isEmergency) {
                 const targetMs = n.reminderTime ? new Date(n.reminderTime).getTime() : 0;
-                
-                if (n.isEmergency) {
-                    const lastShown = n.emergencyLastShown || 0;
-                    if (nowMs - lastShown >= 60000) { // Repeat every 1 MINUTE
-                        n.emergencyLastShown = nowMs;
-                        changed = true;
-                        queueNotification(n);
-                    }
-                } else if (n.reminderTime && !n.reminderTriggered) {
-                    if (!isNaN(targetMs) && nowMs >= targetMs) {
-                        n.reminderTriggered = true;
-                        changed = true;
-                        queueNotification(n);
-                    }
+                const isDue = !n.reminderTime || isNaN(targetMs) || nowMs >= targetMs;
+                const lastShown = n.emergencyLastShown || 0;
+
+                if (isDue && (nowMs - lastShown >= 60000)) {
+                    n.emergencyLastShown = nowMs;
+                    changed = true;
+                    queueNotification(n);
+                }
+            } else if (n.reminderTime && !n.reminderTriggered) {
+                const targetMs = new Date(n.reminderTime).getTime();
+                if (!isNaN(targetMs) && nowMs >= targetMs) {
+                    n.reminderTriggered = true;
+                    changed = true;
+                    queueNotification(n);
                 }
             }
         });
@@ -1776,7 +1783,6 @@
     }
 
     function queueNotification(note) {
-        // Prevent duplicate queuing of the same active alert
         if (activeQueue.some(item => item.noteId === note.id)) return;
 
         const container = document.getElementById('notification-queue-container');
@@ -1792,7 +1798,7 @@
                  <button type="button" class="alert-btn alert-dismiss-btn" onclick="dismissStickyAlert(${note.id})">OK</button>
                  <button type="button" class="alert-btn alert-emergency-off-btn" onclick="turnOffEmergencyStatus(${note.id})">EMERGENCY OFF</button>
                </div>`
-            : `<button type="button" class="alert-dismiss-btn" style="padding:10px;width:100%;" onclick="dismissStickyAlert(${note.id})">OK</button>`;
+            : `<button type="button" class="alert-btn alert-dismiss-btn" style="width:100%;" onclick="dismissStickyAlert(${note.id})">OK</button>`;
 
         alertDiv.innerHTML = `
             <div class="alert-pin"></div>
@@ -1812,12 +1818,18 @@
             alertDiv.classList.add('show');
         }, 50);
 
+        // System / Background Browser Notification
         if ('Notification' in window && Notification.permission === 'granted') {
-            new Notification(note.title || 'DiGi Note', {
+            const sysNotif = new Notification(note.title || 'DiGi Note', {
                 body: note.text || 'Notification Alert',
                 tag: 'digi-note-' + note.id,
+                renotify: true,
                 requireInteraction: true
             });
+            sysNotif.onclick = () => {
+                window.focus();
+                sysNotif.close();
+            };
         }
     }
 
@@ -1846,7 +1858,7 @@
         saveNotes(notes);
         renderNotes();
         dismissStickyAlert(noteId);
-        showToast('Emergency Status Deactivated!');
+        showToast('Emergency Status Turned Off!');
     }
 
     setInterval(checkReminders, 5000);
@@ -1881,10 +1893,6 @@
         document.querySelectorAll('.pin-menu.open').forEach(m => m.classList.remove('open'));
     }
 
-    // Priority Sorting:
-    // 1. Emergency Reminders FIRST
-    // 2. Today's Notes SECOND (Default when no emergency reminder exists)
-    // 3. Other Dates THIRD
     function sortNotesByPriority(notes, todayStr) {
         return [...notes].sort((a, b) => {
             const aEmerg = a.isEmergency ? 1 : 0;
@@ -1918,6 +1926,7 @@
                 color: '#fef08a',
                 isEmergency: false,
                 reminderTime: null,
+                emergencyLastShown: 0,
                 createdAt: Date.now()
             }];
             saveNotes(rawNotes);
@@ -1955,7 +1964,6 @@
             card.innerHTML = `
                 <button type="button" class="pin-trigger" onclick="togglePinMenu(event, ${n.id})" aria-label="Note Actions"></button>
                 <div class="pin-menu" id="pin-menu-${n.id}" onclick="event.stopPropagation()">
-                    <!-- Copy -->
                     <button type="button" class="pin-icon-btn" onclick="copyNote(${n.id})" aria-label="Copy" title="Copy">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                             <circle cx="6" cy="6" r="3"></circle>
@@ -1965,21 +1973,18 @@
                             <line x1="8.12" y1="8.12" x2="12" y2="12"></line>
                         </svg>
                     </button>
-                    <!-- Edit -->
                     <button type="button" class="pin-icon-btn" onclick="openModal(${n.id})" aria-label="Edit" title="Edit">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
                             <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
                         </svg>
                     </button>
-                    <!-- Reminder / Emergency -->
                     <button type="button" class="pin-icon-btn bell-btn ${n.isEmergency ? 'emerg-active' : ''}" onclick="openReminderModal(${n.id})" aria-label="Reminder" title="Reminder / Emergency">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
                             <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
                         </svg>
                     </button>
-                    <!-- Download PNG -->
                     <button type="button" class="pin-icon-btn png-btn" onclick="downloadPNG(${n.id})" aria-label="PNG Image" title="PNG Image">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                             <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
@@ -1987,13 +1992,11 @@
                             <polyline points="21 15 16 10 5 21"></polyline>
                         </svg>
                     </button>
-                    <!-- WhatsApp Share -->
                     <button type="button" class="pin-icon-btn wa-btn" onclick="shareWhatsApp(${n.id})" aria-label="WhatsApp" title="WhatsApp">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
                         </svg>
                     </button>
-                    <!-- Delete -->
                     <button type="button" class="pin-icon-btn del-btn" onclick="confirmDelete(${n.id})" aria-label="Delete" title="Delete">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                             <polyline points="3 6 5 6 21 6"></polyline>
@@ -2068,6 +2071,7 @@
         if (!deleteId) return;
         const notes = getNotes().filter(n => n.id !== deleteId);
         saveNotes(notes);
+        dismissStickyAlert(deleteId);
         closeDeleteModal();
         renderNotes();
         showToast('Deleted!');
@@ -2232,6 +2236,7 @@
     }
 
     renderNotes();
+    checkReminders();
 </script>
 
 </body>
