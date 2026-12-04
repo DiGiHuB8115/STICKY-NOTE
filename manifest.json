@@ -2,7 +2,6 @@
   "name": "DiGi Note",
   "short_name": "DiGi Note",
   "start_url": "./index.html",
-  "scope": "./",
   "display": "standalone",
   "background_color": "#05080f",
   "theme_color": "#05080f",
