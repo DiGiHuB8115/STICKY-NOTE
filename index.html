@@ -1,0 +1,2238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DiGi Note</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Malayalam:wght@500;600;700&family=Poppins:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #05080f 0%, #091326 50%, #06181c 100%);
+            --glass-bg: rgba(15, 23, 42, 0.85);
+            --glass-border: rgba(255, 255, 255, 0.16);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --brand-green: #10b981;
+            --brand-blue: #0ea5e9;
+            --input-bg: rgba(0, 0, 0, 0.52);
+        }
+
+        body.light-theme {
+            --bg-gradient: linear-gradient(135deg, #e0f2fe 0%, #dcfce7 50%, #f0f9ff 100%);
+            --glass-bg: rgba(255, 255, 255, 0.9);
+            --glass-border: rgba(15, 23, 42, 0.14);
+            --text-main: #0f172a;
+            --text-muted: #475569;
+            --input-bg: rgba(255, 255, 255, 0.96);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Poppins', 'Noto Sans Malayalam', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: transparent;
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 6px;
+            overflow: hidden;
+        }
+
+        /* Fixed Notepad Dimensions: Wider on Mobile (up to 420px), Fixed Cap on Desktop */
+        .stage-container {
+            width: 96vw;
+            max-width: 420px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .carousel-viewport {
+            width: 100%;
+            display: flex;
+            overflow-x: auto;
+            scroll-snap-type: x mandatory;
+            scroll-behavior: smooth;
+            gap: 12px;
+            padding: 18px 2px 10px 2px;
+            scrollbar-width: none;
+        }
+
+        .carousel-viewport::-webkit-scrollbar {
+            display: none;
+        }
+
+        .carousel-slide {
+            flex: 0 0 100%;
+            width: 100%;
+            scroll-snap-align: center;
+            display: flex;
+            justify-content: center;
+        }
+
+        .note-card {
+            width: 100%;
+            height: 415px;
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            border-radius: 10px 10px 28px 10px;
+            padding: 26px 18px 54px 18px;
+            box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: relative;
+        }
+
+        /* Ambulance Blinking Emergency Effect */
+        @keyframes ambulanceSirenPulse {
+            0% {
+                background-color: #dc2626;
+                box-shadow: 0 0 14px rgba(239, 68, 68, 0.9), inset 0 0 6px rgba(255, 255, 255, 0.4);
+            }
+            50% {
+                background-color: #1e293b;
+                box-shadow: 0 0 4px rgba(255, 255, 255, 0.15);
+            }
+            100% {
+                background-color: #2563eb;
+                box-shadow: 0 0 14px rgba(59, 130, 246, 0.9), inset 0 0 6px rgba(255, 255, 255, 0.4);
+            }
+        }
+
+        @keyframes emergencyCardBorderBlink {
+            0% {
+                border: 2.5px solid #ef4444;
+                box-shadow: 0 0 22px rgba(239, 68, 68, 0.75), 0 14px 32px rgba(0, 0, 0, 0.45);
+            }
+            50% {
+                border: 2.5px solid rgba(255, 255, 255, 0.4);
+                box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+            }
+            100% {
+                border: 2.5px solid #3b82f6;
+                box-shadow: 0 0 22px rgba(59, 130, 246, 0.75), 0 14px 32px rgba(0, 0, 0, 0.45);
+            }
+        }
+
+        .note-card.is-emergency-card {
+            animation: emergencyCardBorderBlink 0.9s infinite alternate;
+        }
+
+        .note-card::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            right: 0;
+            width: 24px;
+            height: 24px;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.28) 45%, rgba(0, 0, 0, 0.32) 55%);
+            border-top-left-radius: 8px;
+            pointer-events: none;
+        }
+
+        /* Emergency Priority Badge with Ambulance Siren Blink */
+        .emergency-ribbon {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #dc2626;
+            color: #ffffff;
+            font-size: 0.72rem;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            padding: 3px 11px;
+            border-radius: 999px;
+            margin-bottom: 8px;
+            width: fit-content;
+            animation: ambulanceSirenPulse 0.85s infinite alternate;
+        }
+
+        .emergency-ribbon::before {
+            content: '';
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #ffffff;
+            display: inline-block;
+        }
+
+        /* Interactive Thumbtack Pin ("മൊട്ട്") */
+        .pin-trigger {
+            position: absolute;
+            top: -14px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            border: none;
+            background: radial-gradient(circle at 35% 30%, #fca5a5, #ef4444 55%, #7f1d1d 100%);
+            box-shadow: 0 5px 12px rgba(0, 0, 0, 0.55), inset 0 2px 2px rgba(255, 255, 255, 0.65);
+            cursor: pointer;
+            z-index: 25;
+            transition: transform 0.2s ease;
+        }
+
+        .pin-trigger:hover, .pin-trigger:active {
+            transform: translateX(-50%) scale(1.15);
+        }
+
+        /* Action Dock Opened by Tapping the Pin */
+        .pin-menu {
+            display: none;
+            position: absolute;
+            top: 22px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(11, 17, 32, 0.97);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 16px;
+            padding: 10px;
+            box-shadow: 0 18px 38px rgba(0, 0, 0, 0.85);
+            z-index: 50;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            width: 232px;
+        }
+
+        .pin-menu.open {
+            display: grid;
+            animation: popMenu 0.16s ease-out;
+        }
+
+        @keyframes popMenu {
+            from { opacity: 0; transform: translateX(-50%) translateY(-6px) scale(0.94); }
+            to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+        }
+
+        .pin-icon-btn {
+            width: 100%;
+            height: 48px;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.08);
+            color: #f8fafc;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.15s ease, background 0.15s ease;
+        }
+
+        .pin-icon-btn:hover, .pin-icon-btn:active {
+            transform: scale(1.06);
+            background: rgba(255, 255, 255, 0.18);
+        }
+
+        .pin-icon-btn.wa-btn {
+            background: rgba(16, 185, 129, 0.22);
+            border-color: rgba(16, 185, 129, 0.5);
+            color: #34d399;
+        }
+
+        .pin-icon-btn.bell-btn {
+            background: rgba(245, 158, 11, 0.22);
+            border-color: rgba(245, 158, 11, 0.5);
+            color: #fbbf24;
+        }
+
+        .pin-icon-btn.png-btn {
+            background: rgba(14, 165, 233, 0.22);
+            border-color: rgba(14, 165, 233, 0.5);
+            color: #38bdf8;
+        }
+
+        .pin-icon-btn.del-btn {
+            background: rgba(239, 68, 68, 0.22);
+            border-color: rgba(239, 68, 68, 0.5);
+            color: #f87171;
+        }
+
+        .pin-icon-btn.emerg-active {
+            background: rgba(220, 38, 38, 0.35);
+            border-color: #ef4444;
+            color: #fca5a5;
+            animation: ambulanceSirenPulse 0.85s infinite alternate;
+        }
+
+        /* Clean Legible Typography */
+        .note-scroll-area {
+            overflow-y: auto;
+            flex-grow: 1;
+            padding-right: 2px;
+        }
+
+        .note-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 8px;
+            margin-bottom: 10px;
+            padding-bottom: 8px;
+            border-bottom: 1px dashed currentColor;
+        }
+
+        .note-title {
+            font-size: 1.15rem;
+            font-weight: 800;
+            word-break: break-word;
+            line-height: 1.28;
+        }
+
+        .note-date {
+            font-size: 0.8rem;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 7px;
+            background: rgba(0, 0, 0, 0.14);
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .note-body {
+            font-size: 1rem;
+            font-weight: 600;
+            line-height: 1.55;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .note-footer-meta {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 8px;
+            padding-right: 46px;
+        }
+
+        .reminder-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 0.76rem;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 6px;
+            background: rgba(0, 0, 0, 0.14);
+        }
+
+        /* Plus (+) Button Embedded Inside the Paper Card */
+        .card-plus-btn {
+            position: absolute;
+            bottom: 12px;
+            right: 28px;
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            border: none;
+            background: linear-gradient(135deg, var(--brand-green), var(--brand-blue));
+            color: #ffffff;
+            font-size: 1.5rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 5px 14px rgba(0, 0, 0, 0.35);
+            z-index: 15;
+            transition: transform 0.2s ease;
+        }
+
+        .card-plus-btn:hover, .card-plus-btn:active {
+            transform: scale(1.1);
+        }
+
+        /* Swipe Dots Indicator */
+        .carousel-dots {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 5px;
+            margin-top: 4px;
+            flex-wrap: wrap;
+        }
+
+        .dot-ind {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: rgba(148, 163, 184, 0.45);
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+
+        .dot-ind.active {
+            width: 16px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, var(--brand-green), var(--brand-blue));
+        }
+
+        /* Full Workspace Modal (Opened Only When + or Edit is Tapped) */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.86);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            display: none;
+            justify-content: center;
+            align-items: flex-start;
+            z-index: 1000;
+            padding: 10px;
+            overflow-y: auto;
+        }
+
+        .modal-content {
+            background: #0b1120;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 20px;
+            padding: 16px;
+            max-width: 500px;
+            width: 100%;
+            box-shadow: 0 25px 55px rgba(0, 0, 0, 0.9);
+            color: #f8fafc;
+            margin: auto;
+        }
+
+        body.light-theme .modal-content {
+            background: #ffffff;
+            color: #0f172a;
+            border-color: rgba(0, 0, 0, 0.15);
+        }
+
+        /* Brand & Tools Header Inside Full Modal */
+        .modal-brand-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--glass-border);
+            border-radius: 14px;
+            padding: 8px 10px;
+            margin-bottom: 12px;
+            gap: 8px;
+        }
+
+        .brand-section {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+        }
+
+        .brand-logo-wrap {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #fde047, #f59e0b, var(--brand-green));
+            padding: 2px;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .brand-logo-inner {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: #0b1120;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            font-weight: 800;
+            font-size: 0.85rem;
+            color: #fde047;
+        }
+
+        .brand-logo-inner img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .brand-title h2 {
+            font-size: 1.08rem;
+            font-weight: 800;
+            background: linear-gradient(95deg, #fef08a 0%, #f59e0b 45%, #fde047 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            line-height: 1.15;
+        }
+
+        .live-subline {
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        .modal-top-tools {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .icon-top-btn {
+            width: 34px;
+            height: 34px;
+            border-radius: 9px;
+            background: var(--input-bg);
+            border: 1px solid var(--glass-border);
+            color: var(--text-main);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 1.05rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 150px;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        @media (max-width: 480px) {
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .form-group {
+            margin-bottom: 10px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 4px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        input[type="text"], input[type="tel"], input[type="password"], input[type="date"], input[type="datetime-local"], textarea {
+            width: 100%;
+            padding: 10px 12px;
+            background: var(--input-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 10px;
+            color: var(--text-main);
+            font-size: 0.96rem;
+            font-weight: 600;
+        }
+
+        .uppercase-input {
+            text-transform: uppercase;
+        }
+
+        input[type="date"]::-webkit-calendar-picker-indicator,
+        input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+            filter: invert(0.85);
+            cursor: pointer;
+        }
+
+        body.light-theme input[type="date"]::-webkit-calendar-picker-indicator,
+        body.light-theme input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+            filter: none;
+        }
+
+        input:focus, textarea:focus {
+            outline: none;
+            border-color: var(--brand-blue);
+            box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.25);
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 110px;
+            line-height: 1.55;
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        .priority-reminder-box {
+            background: rgba(239, 68, 68, 0.08);
+            border: 1px solid rgba(239, 68, 68, 0.28);
+            border-radius: 12px;
+            padding: 10px;
+            margin-bottom: 10px;
+        }
+
+        .emergency-toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .emergency-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: #fca5a5;
+            cursor: pointer;
+            margin: 0;
+        }
+
+        body.light-theme .emergency-label {
+            color: #dc2626;
+        }
+
+        .emergency-label input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            accent-color: #ef4444;
+            cursor: pointer;
+        }
+
+        .color-control-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            position: relative;
+            margin-bottom: 10px;
+        }
+
+        .btn-color-trigger {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 14px;
+            background: var(--input-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 10px;
+            color: var(--text-main);
+            font-size: 0.88rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .current-color-dot {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            border: 2px solid #ffffff;
+        }
+
+        .color-popover {
+            display: none;
+            position: absolute;
+            bottom: 46px;
+            left: 0;
+            width: 280px;
+            max-width: 86vw;
+            background: #111827;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            border-radius: 14px;
+            padding: 12px;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.88);
+            z-index: 1200;
+        }
+
+        body.light-theme .color-popover {
+            background: #ffffff;
+            border-color: rgba(0, 0, 0, 0.18);
+        }
+
+        .color-popover.open {
+            display: block;
+        }
+
+        .swatch-grid {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 6px;
+            margin-bottom: 10px;
+        }
+
+        .swatch-btn {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            border: 2px solid rgba(255, 255, 255, 0.35);
+            cursor: pointer;
+        }
+
+        .swatch-btn.active {
+            transform: scale(1.14);
+            border-color: #ffffff;
+            box-shadow: 0 0 0 2px var(--brand-blue);
+        }
+
+        .universal-color-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-top: 8px;
+            border-top: 1px solid var(--glass-border);
+            font-size: 0.85rem;
+        }
+
+        input[type="color"] {
+            width: 48px;
+            height: 28px;
+            border: none;
+            background: transparent;
+            cursor: pointer;
+        }
+
+        .wa-contact-box {
+            background: rgba(16, 185, 129, 0.08);
+            border: 1px solid rgba(16, 185, 129, 0.25);
+            border-radius: 12px;
+            padding: 10px;
+            margin-bottom: 10px;
+        }
+
+        .wa-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+
+        @media (max-width: 480px) {
+            .wa-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .phone-prefix-wrap {
+            display: flex;
+            align-items: center;
+            background: var(--input-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .phone-plus-badge {
+            padding: 10px 8px 10px 12px;
+            font-weight: 800;
+            font-size: 1rem;
+            color: var(--brand-green);
+            user-select: none;
+        }
+
+        .phone-prefix-wrap input {
+            border: none !important;
+            box-shadow: none !important;
+            background: transparent !important;
+            padding-left: 2px;
+        }
+
+        .wa-default-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 6px;
+            font-size: 0.78rem;
+            color: var(--text-muted);
+        }
+
+        .wa-checkbox-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            margin: 0;
+            color: var(--text-main);
+            font-weight: 600;
+        }
+
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border-radius: 10px;
+            border: none;
+            cursor: pointer;
+            font-weight: 700;
+            font-size: 0.92rem;
+        }
+
+        .btn-save {
+            background: linear-gradient(135deg, var(--brand-green), var(--brand-blue));
+            color: #ffffff;
+        }
+
+        .btn-cancel {
+            background: rgba(148, 163, 184, 0.2);
+            color: var(--text-main);
+            border: 1px solid var(--glass-border);
+        }
+
+        /* Yellow Sticky-Note Popup Queue Container */
+        #notification-queue-container {
+            position: fixed;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 94%;
+            max-width: 400px;
+            z-index: 10005;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            pointer-events: none;
+        }
+
+        .sticky-reminder-alert {
+            position: relative;
+            width: 100%;
+            background: linear-gradient(135deg, #fef08a 0%, #fde047 100%);
+            color: #0f172a;
+            border: 2px solid #eab308;
+            border-radius: 8px 8px 24px 8px;
+            padding: 16px;
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.85);
+            pointer-events: auto;
+            opacity: 0;
+            transform: translateY(-20px);
+            transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .sticky-reminder-alert.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .sticky-reminder-alert.is-emergency-alert {
+            animation: emergencyCardBorderBlink 0.85s infinite alternate;
+        }
+
+        .alert-pin {
+            position: absolute;
+            top: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 30%, #fca5a5, #ef4444 60%, #7f1d1d 100%);
+            box-shadow: 0 3px 6px rgba(0, 0, 0, 0.5);
+        }
+
+        .alert-top-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.74rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            color: #854d0e;
+            margin-bottom: 4px;
+        }
+
+        .sticky-reminder-alert.is-emergency-alert .alert-top-row span:first-child {
+            color: #ffffff;
+            padding: 2px 8px;
+            border-radius: 999px;
+            animation: ambulanceSirenPulse 0.85s infinite alternate;
+        }
+
+        .alert-title {
+            font-size: 1.08rem;
+            font-weight: 800;
+            margin-bottom: 4px;
+            color: #0f172a;
+        }
+
+        .alert-body {
+            font-size: 0.94rem;
+            font-weight: 600;
+            line-height: 1.45;
+            margin-bottom: 10px;
+            white-space: pre-wrap;
+        }
+
+        .alert-actions-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .alert-btn {
+            flex-grow: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-weight: 800;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+        }
+
+        .alert-dismiss-btn {
+            background: #0f172a;
+            color: #fef08a;
+        }
+
+        .alert-emergency-off-btn {
+            background: #dc2626;
+            color: #ffffff;
+            animation: ambulanceSirenPulse 0.85s infinite alternate;
+        }
+
+        /* Dialogs */
+        .dialog-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(8px);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 10001;
+            padding: 14px;
+        }
+
+        .dialog-box {
+            background: #0f172a;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            padding: 20px;
+            border-radius: 16px;
+            text-align: center;
+            max-width: 360px;
+            width: 100%;
+            color: #f8fafc;
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.85);
+        }
+
+        body.light-theme .dialog-box {
+            background: #ffffff;
+            color: #0f172a;
+        }
+
+        .dialog-box h3 {
+            margin-bottom: 6px;
+            font-size: 1.1rem;
+        }
+
+        .dialog-box p {
+            font-size: 0.86rem;
+            color: var(--text-muted);
+            margin-bottom: 14px;
+        }
+
+        .dialog-btns {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 12px;
+        }
+
+        .btn-yes {
+            background: linear-gradient(135deg, var(--brand-green), var(--brand-blue));
+            color: #fff;
+            padding: 9px 20px;
+            border: none;
+            border-radius: 9px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .btn-danger {
+            background: #ef4444;
+            color: #fff;
+            padding: 9px 20px;
+            border: none;
+            border-radius: 9px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .btn-no {
+            background: rgba(148, 163, 184, 0.25);
+            color: inherit;
+            padding: 9px 20px;
+            border: 1px solid var(--glass-border);
+            border-radius: 9px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        #toast {
+            position: fixed;
+            bottom: 18px;
+            left: 50%;
+            transform: translateX(-50%) translateY(15px);
+            background: linear-gradient(135deg, var(--brand-green), var(--brand-blue));
+            color: #ffffff;
+            padding: 9px 18px;
+            border-radius: 10px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.25s ease;
+            z-index: 10002;
+            white-space: nowrap;
+        }
+
+        #toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+    </style>
+</head>
+<body>
+
+<!-- Compact Single-Card Carousel Stage (Transparent Background, No Top Bars) -->
+<div class="stage-container">
+    <div class="carousel-viewport" id="carousel-viewport" onscroll="updateActiveDot()"></div>
+    <div class="carousel-dots" id="carousel-dots"></div>
+</div>
+
+<input type="file" id="logo-file-input" accept="image/*" style="display:none;" onchange="handleLogoFile(event)">
+<input type="file" id="json-file-input" accept=".json,application/json" style="display:none;" onchange="importJSONFile(event)">
+
+<!-- Sticky Notification Queue Container -->
+<div id="notification-queue-container"></div>
+
+<!-- Full Workspace Modal (Shown Only When + on the Card or Edit is Clicked) -->
+<div class="modal-overlay" id="note-modal" onclick="handleOverlayClick(event)">
+    <div class="modal-content">
+        <input type="hidden" id="edit-id">
+
+        <!-- Brand, Clock, JSON Backup & Theme Bar Inside Modal -->
+        <div class="modal-brand-bar">
+            <div class="brand-section">
+                <div class="brand-logo-wrap" onclick="promptLogoChange()" title="Change Logo">
+                    <div class="brand-logo-inner" id="brand-logo-container">DiGi</div>
+                </div>
+                <div class="brand-title">
+                    <h2>DiGi Note</h2>
+                    <div class="live-subline" id="live-datetime-line">--/--/---- • --:--:--</div>
+                </div>
+            </div>
+            <div class="modal-top-tools">
+                <button type="button" class="icon-top-btn" onclick="openBackupModal()" title="JSON File Backup / Load" aria-label="JSON Backup">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                </button>
+                <button type="button" class="icon-top-btn" id="theme-toggle" aria-label="Theme Toggle" onclick="toggleTheme()">
+                    <svg id="theme-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="5"></circle>
+                        <line x1="12" y1="1" x2="12" y2="3"></line>
+                        <line x1="12" y1="21" x2="12" y2="23"></line>
+                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                        <line x1="1" y1="12" x2="3" y2="12"></line>
+                        <line x1="21" y1="12" x2="23" y2="12"></line>
+                        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <div class="modal-header">
+            <span id="modal-title">New Note</span>
+        </div>
+        
+        <div class="form-row">
+            <div>
+                <label>Title</label>
+                <input type="text" id="note-title" class="uppercase-input" placeholder="ENTER TITLE..." oninput="this.value = this.value.toUpperCase()">
+            </div>
+            <div>
+                <label>Date</label>
+                <input type="date" id="note-date">
+            </div>
+        </div>
+        
+        <div class="form-group">
+            <label>Note Content</label>
+            <textarea id="note-text" class="uppercase-input" placeholder="WRITE YOUR NOTE HERE..." oninput="this.value = this.value.toUpperCase()"></textarea>
+        </div>
+
+        <!-- Emergency Priority + Reminder Date/Time -->
+        <div class="priority-reminder-box">
+            <div class="emergency-toggle-row">
+                <label class="emergency-label">
+                    <input type="checkbox" id="note-emergency">
+                    <span>EMERGENCY REMINDER (FRONT PRIORITY)</span>
+                </label>
+            </div>
+            <div>
+                <label>Reminder Date & Time (Optional)</label>
+                <input type="datetime-local" id="note-reminder-time">
+            </div>
+        </div>
+
+        <!-- Note Color Picker -->
+        <div class="color-control-row">
+            <button type="button" class="btn-color-trigger" onclick="toggleColorPopover(event)">
+                <span class="current-color-dot" id="current-color-dot" style="background: #fef08a;"></span>
+                <span>Note Color</span>
+            </button>
+
+            <div class="color-popover" id="color-popover" onclick="event.stopPropagation()">
+                <div class="swatch-grid" id="classic-swatches"></div>
+                <div class="universal-color-row">
+                    <span>All Colors</span>
+                    <input type="color" id="universal-color-input" value="#fef08a" oninput="selectCustomColor(this.value)">
+                </div>
+            </div>
+        </div>
+
+        <!-- WhatsApp Contact Box -->
+        <div class="wa-contact-box">
+            <div class="wa-grid">
+                <div>
+                    <label>WhatsApp Name</label>
+                    <input type="text" id="wa-name" class="uppercase-input" list="saved-wa-contacts" placeholder="CONTACT NAME..." oninput="this.value = this.value.toUpperCase(); onContactNameInput(this.value)">
+                    <datalist id="saved-wa-contacts"></datalist>
+                </div>
+                <div>
+                    <label>WhatsApp Number</label>
+                    <div class="phone-prefix-wrap">
+                        <span class="phone-plus-badge">+</span>
+                        <input type="tel" id="wa-number" placeholder="919876543210" oninput="cleanPhoneInput(this)">
+                    </div>
+                </div>
+            </div>
+            <div class="wa-default-row">
+                <label class="wa-checkbox-label">
+                    <input type="checkbox" id="wa-set-default">
+                    <span>Set as Default WhatsApp</span>
+                </label>
+                <span id="default-wa-display"></span>
+            </div>
+        </div>
+
+        <div class="modal-actions">
+            <button type="button" class="btn btn-cancel" onclick="closeModal()">Cancel</button>
+            <button type="button" class="btn btn-save" onclick="saveNote()">Save</button>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Reminder Dialog from Pin ("മൊട്ട്") -->
+<div class="dialog-overlay" id="reminder-modal">
+    <div class="dialog-box">
+        <h3>Reminder & Priority</h3>
+        <p>Set alert time or mark as Emergency Reminder</p>
+        <input type="hidden" id="reminder-note-id">
+        <div class="form-group" style="text-align:left;">
+            <label class="emergency-label" style="margin-bottom:8px;">
+                <input type="checkbox" id="quick-emergency-check">
+                <span>EMERGENCY REMINDER (FRONT PRIORITY)</span>
+            </label>
+            <input type="datetime-local" id="reminder-datetime-input">
+        </div>
+        <div class="dialog-btns">
+            <button type="button" class="btn-yes" onclick="saveReminder()">Save</button>
+            <button type="button" class="btn-danger" id="clear-reminder-btn" onclick="clearReminder()" style="display:none;">Clear</button>
+            <button type="button" class="btn-no" onclick="closeReminderModal()">Cancel</button>
+        </div>
+    </div>
+</div>
+
+<!-- JSON Backup / Restore Dialog -->
+<div class="dialog-overlay" id="backup-modal">
+    <div class="dialog-box">
+        <h3>JSON File Backup</h3>
+        <p>Download or load your notes JSON file</p>
+        <div class="dialog-btns" style="flex-direction:column;">
+            <button type="button" class="btn-yes" onclick="exportJSONFile()">Download JSON File</button>
+            <button type="button" class="btn-yes" style="background:linear-gradient(135deg, #f59e0b, #d97706);" onclick="document.getElementById('json-file-input').click()">Load JSON File</button>
+            <button type="button" class="btn-no" onclick="closeBackupModal()">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- Logo Change Confirmation Dialog -->
+<div class="dialog-overlay" id="logo-confirm-modal">
+    <div class="dialog-box">
+        <h3>Change Logo?</h3>
+        <p>Do you want to change the DiGi Note round logo?</p>
+        <div class="dialog-btns">
+            <button type="button" class="btn-yes" onclick="openPasswordDialog()">Yes</button>
+            <button type="button" class="btn-no" onclick="closeLogoConfirm()">No</button>
+        </div>
+    </div>
+</div>
+
+<!-- Password Dialog -->
+<div class="dialog-overlay" id="password-modal">
+    <div class="dialog-box">
+        <h3>Enter Password</h3>
+        <p>Enter security password to upload logo</p>
+        <input type="password" id="logo-password-input" placeholder="Password" onkeydown="if(event.key==='Enter') verifyLogoPassword()">
+        <div class="dialog-btns">
+            <button type="button" class="btn-yes" onclick="verifyLogoPassword()">Unlock</button>
+            <button type="button" class="btn-no" onclick="closePasswordDialog()">Cancel</button>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Dialog -->
+<div class="dialog-overlay" id="delete-modal">
+    <div class="dialog-box">
+        <h3>Delete Note?</h3>
+        <p>This note will be permanently deleted.</p>
+        <div class="dialog-btns">
+            <button type="button" class="btn-danger" onclick="executeDelete()">Delete</button>
+            <button type="button" class="btn-no" onclick="closeDeleteModal()">Cancel</button>
+        </div>
+    </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+    const STORAGE_KEY = 'digihub_notepad_pro_v8';
+    const CONTACTS_KEY = 'digihub_notepad_contacts_v1';
+    const DEFAULT_WA_KEY = 'digihub_notepad_default_wa_v1';
+    const LOGO_KEY = 'digihub_notepad_logo_v1';
+    const LOGO_PASS = '1225';
+
+    const CLASSIC_COLORS = [
+        '#fef08a', '#fde047', '#fed7aa', '#fbcfe8', '#bae6fd', '#bbf7d0',
+        '#ddd6fe', '#ffffff', '#10b981', '#0ea5e9', '#f59e0b', '#1e293b'
+    ];
+
+    let selectedColor = '#fef08a';
+    let deleteId = null;
+    let lastActiveSlideIndex = 0;
+    let sharedAudioCtx = null;
+    let activeQueue = [];
+
+    // Register Service Worker for Background Notifications
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('data:text/javascript;charset=utf-8,' + encodeURIComponent(`
+                self.addEventListener('push', event => {
+                    const data = event.data ? event.data.json() : {};
+                    event.waitUntil(
+                        self.registration.showNotification(data.title || 'DiGi Note', {
+                            body: data.body || '',
+                            icon: '/favicon.ico',
+                            data: { url: self.location.origin }
+                        })
+                    );
+                });
+                self.addEventListener('notificationclick', event => {
+                    event.notification.close();
+                    event.waitUntil(
+                        clients.openWindow(event.notification.data.url)
+                    );
+                });
+            `)).catch(() => {});
+        });
+    }
+
+    // Request Notification Permission on App Load
+    document.addEventListener('DOMContentLoaded', () => {
+        if ('Notification' in window && Notification.permission === 'default') {
+            setTimeout(() => {
+                Notification.requestPermission();
+            }, 1000);
+        }
+    });
+
+    // Realistic Book Page-Flip Sound Effect
+    function playPageFlipSound() {
+        try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            if (!sharedAudioCtx) {
+                sharedAudioCtx = new AudioCtx();
+            }
+            if (sharedAudioCtx.state === 'suspended') {
+                sharedAudioCtx.resume();
+            }
+
+            const ctx = sharedAudioCtx;
+            const duration = 0.24;
+            const bufferSize = Math.floor(ctx.sampleRate * duration);
+            const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+
+            for (let i = 0; i < bufferSize; i++) {
+                const t = i / bufferSize;
+                const envelope = Math.sin(t * Math.PI) * Math.pow(1 - t, 0.72);
+                data[i] = (Math.random() * 2 - 1) * envelope;
+            }
+
+            const noise = ctx.createBufferSource();
+            noise.buffer = buffer;
+
+            const filter = ctx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.setValueAtTime(1050, ctx.currentTime);
+            filter.frequency.exponentialRampToValueAtTime(2700, ctx.currentTime + duration);
+            filter.Q.value = 1.4;
+
+            const gain = ctx.createGain();
+            gain.gain.setValueAtTime(0.32, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + duration);
+
+            noise.connect(filter);
+            filter.connect(gain);
+            gain.connect(ctx.destination);
+            noise.start();
+        } catch (e) {}
+    }
+
+    function ensureInitialData() {
+        const existing = localStorage.getItem(STORAGE_KEY);
+        if (!existing) {
+            const today = new Date().toISOString().split('T')[0];
+            const starter = [
+                {
+                    id: Date.now(),
+                    title: 'DIGI NOTE',
+                    date: today,
+                    text: 'TAP THE RED PIN ON TOP FOR OPTIONS.\nSWIPE LEFT OR RIGHT FOR MORE NOTES.\nTAP + ON THIS CARD TO ADD A NOTE.',
+                    color: '#fef08a',
+                    isEmergency: false,
+                    reminderTime: null,
+                    reminderTriggered: false,
+                    waName: '',
+                    waNumber: '',
+                    createdAt: Date.now()
+                }
+            ];
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(starter));
+        }
+    }
+    ensureInitialData();
+
+    const swatchContainer = document.getElementById('classic-swatches');
+    CLASSIC_COLORS.forEach(hex => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'swatch-btn';
+        btn.style.backgroundColor = hex;
+        btn.dataset.hex = hex.toLowerCase();
+        btn.onclick = () => selectCustomColor(hex);
+        swatchContainer.appendChild(btn);
+    });
+
+    function selectCustomColor(hex) {
+        selectedColor = hex;
+        document.getElementById('current-color-dot').style.backgroundColor = hex;
+        document.getElementById('universal-color-input').value = hex;
+        document.querySelectorAll('.swatch-btn').forEach(b => {
+            b.classList.toggle('active', b.dataset.hex === hex.toLowerCase());
+        });
+    }
+
+    function toggleColorPopover(e) {
+        e.stopPropagation();
+        document.getElementById('color-popover').classList.toggle('open');
+    }
+
+    document.addEventListener('click', () => {
+        document.getElementById('color-popover').classList.remove('open');
+        document.querySelectorAll('.pin-menu.open').forEach(m => m.classList.remove('open'));
+    });
+
+    function getContrastTextColor(hexColor) {
+        const hex = hexColor.replace('#', '');
+        const r = parseInt(hex.substr(0, 2), 16);
+        const g = parseInt(hex.substr(2, 2), 16);
+        const b = parseInt(hex.substr(4, 2), 16);
+        const yiq = ((r * 299) + (g * 587) + (b * 114)) / 1000;
+        return yiq >= 145 ? '#0f172a' : '#f8fafc';
+    }
+
+    function updateClock() {
+        const now = new Date();
+        const malDays = ['ഞായർ', 'തിങ്കൾ', 'ചൊവ്വ', 'ബുധൻ', 'വ്യാഴം', 'വെള്ളി', 'ശനി'];
+        const dd = String(now.getDate()).padStart(2, '0');
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const yyyy = now.getFullYear();
+        const dayName = malDays[now.getDay()];
+        const timeStr = now.toLocaleTimeString('en-US', {
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: true
+        });
+        document.getElementById('live-datetime-line').textContent = `${dd}/${mm}/${yyyy} (${dayName}) • ${timeStr}`;
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    function toggleTheme() {
+        document.body.classList.toggle('light-theme');
+        const isLight = document.body.classList.contains('light-theme');
+        localStorage.setItem('digihub_notepad_theme', isLight ? 'light' : 'dark');
+        updateThemeIcon(isLight);
+    }
+
+    function updateThemeIcon(isLight) {
+        const icon = document.getElementById('theme-icon');
+        if (isLight) {
+            icon.innerHTML = `<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>`;
+        } else {
+            icon.innerHTML = `<circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>`;
+        }
+    }
+
+    if (localStorage.getItem('digihub_notepad_theme') === 'light') {
+        document.body.classList.add('light-theme');
+        updateThemeIcon(true);
+    }
+
+    function loadSavedLogo() {
+        const savedLogo = localStorage.getItem(LOGO_KEY);
+        const container = document.getElementById('brand-logo-container');
+        if (savedLogo) {
+            container.innerHTML = `<img src="${savedLogo}" alt="Logo">`;
+        } else {
+            container.textContent = 'DiGi';
+        }
+    }
+    loadSavedLogo();
+
+    function promptLogoChange() {
+        document.getElementById('logo-confirm-modal').style.display = 'flex';
+    }
+
+    function closeLogoConfirm() {
+        document.getElementById('logo-confirm-modal').style.display = 'none';
+    }
+
+    function openPasswordDialog() {
+        closeLogoConfirm();
+        document.getElementById('logo-password-input').value = '';
+        document.getElementById('password-modal').style.display = 'flex';
+        setTimeout(() => document.getElementById('logo-password-input').focus(), 50);
+    }
+
+    function closePasswordDialog() {
+        document.getElementById('password-modal').style.display = 'none';
+    }
+
+    function verifyLogoPassword() {
+        const entered = document.getElementById('logo-password-input').value.trim();
+        if (entered === LOGO_PASS) {
+            closePasswordDialog();
+            document.getElementById('logo-file-input').click();
+        } else {
+            showToast('Incorrect Password!');
+        }
+    }
+
+    function handleLogoFile(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(evt) {
+            localStorage.setItem(LOGO_KEY, evt.target.result);
+            loadSavedLogo();
+            showToast('Logo Updated!');
+        };
+        reader.readAsDataURL(file);
+        e.target.value = '';
+    }
+
+    function sanitizePhone(raw) {
+        return (raw || '').replace(/[^\d]/g, '').replace(/^0+/, '');
+    }
+
+    function cleanPhoneInput(el) {
+        el.value = sanitizePhone(el.value);
+    }
+
+    function getContacts() {
+        return JSON.parse(localStorage.getItem(CONTACTS_KEY)) || [];
+    }
+
+    function saveContact(name, number) {
+        if (!name || !number) return;
+        let contacts = getContacts();
+        const existingIdx = contacts.findIndex(c => c.name.toLowerCase() === name.toLowerCase());
+        if (existingIdx >= 0) {
+            contacts[existingIdx].number = number;
+        } else {
+            contacts.push({ name: name.toUpperCase(), number });
+        }
+        localStorage.setItem(CONTACTS_KEY, JSON.stringify(contacts));
+    }
+
+    function refreshContactDatalist() {
+        const dl = document.getElementById('saved-wa-contacts');
+        dl.innerHTML = '';
+        getContacts().forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c.name;
+            opt.label = '+' + c.number;
+            dl.appendChild(opt);
+        });
+    }
+
+    function onContactNameInput(val) {
+        const match = getContacts().find(c => c.name.toLowerCase() === val.trim().toLowerCase());
+        if (match) {
+            document.getElementById('wa-number').value = sanitizePhone(match.number);
+        }
+    }
+
+    function showToast(msg) {
+        const toast = document.getElementById('toast');
+        toast.textContent = msg;
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 2600);
+    }
+
+    function getNotes() {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    }
+
+    function saveNotes(notes) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
+    }
+
+    function openBackupModal() {
+        document.getElementById('backup-modal').style.display = 'flex';
+    }
+
+    function closeBackupModal() {
+        document.getElementById('backup-modal').style.display = 'none';
+    }
+
+    function exportJSONFile() {
+        const data = {
+            notes: getNotes(),
+            contacts: getContacts(),
+            defaultWa: JSON.parse(localStorage.getItem(DEFAULT_WA_KEY) || 'null')
+        };
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `DiGi_Note_Backup_${new Date().toISOString().split('T')[0]}.json`;
+        link.click();
+        closeBackupModal();
+        showToast('JSON File Downloaded!');
+    }
+
+    function importJSONFile(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(evt) {
+            try {
+                const parsed = JSON.parse(evt.target.result);
+                if (Array.isArray(parsed)) {
+                    saveNotes(parsed);
+                } else if (parsed && Array.isArray(parsed.notes)) {
+                    saveNotes(parsed.notes);
+                    if (Array.isArray(parsed.contacts)) {
+                        localStorage.setItem(CONTACTS_KEY, JSON.stringify(parsed.contacts));
+                    }
+                    if (parsed.defaultWa) {
+                        localStorage.setItem(DEFAULT_WA_KEY, JSON.stringify(parsed.defaultWa));
+                    }
+                }
+                renderNotes();
+                closeBackupModal();
+                showToast('JSON Notes Loaded!');
+            } catch (err) {
+                showToast('Invalid JSON File!');
+            }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+    }
+
+    function handleOverlayClick(e) {
+        if (e.target.id === 'note-modal') closeModal();
+    }
+
+    function openModal(id = null) {
+        playPageFlipSound();
+        closeAllPinMenus();
+        refreshContactDatalist();
+        const defaultWa = JSON.parse(localStorage.getItem(DEFAULT_WA_KEY) || 'null');
+        const defaultLabel = document.getElementById('default-wa-display');
+        defaultLabel.textContent = defaultWa && defaultWa.number ? `Default: +${defaultWa.number}` : '';
+
+        if (id) {
+            const note = getNotes().find(n => n.id === id);
+            if (!note) return;
+            document.getElementById('edit-id').value = note.id;
+            document.getElementById('note-title').value = (note.title || '').toUpperCase();
+            document.getElementById('note-date').value = note.date;
+            document.getElementById('note-text').value = (note.text || '').toUpperCase();
+            document.getElementById('note-emergency').checked = !!note.isEmergency;
+            document.getElementById('note-reminder-time').value = note.reminderTime || '';
+            document.getElementById('wa-name').value = (note.waName || '').toUpperCase();
+            document.getElementById('wa-number').value = sanitizePhone(note.waNumber || '');
+            document.getElementById('wa-set-default').checked = false;
+            selectCustomColor(note.color || '#fef08a');
+            document.getElementById('modal-title').textContent = 'Edit Note';
+        } else {
+            document.getElementById('edit-id').value = '';
+            document.getElementById('note-title').value = '';
+            document.getElementById('note-date').value = new Date().toISOString().split('T')[0];
+            document.getElementById('note-text').value = '';
+            document.getElementById('note-emergency').checked = false;
+            document.getElementById('note-reminder-time').value = '';
+            document.getElementById('wa-name').value = defaultWa ? (defaultWa.name || '').toUpperCase() : '';
+            document.getElementById('wa-number').value = defaultWa ? sanitizePhone(defaultWa.number || '') : '';
+            document.getElementById('wa-set-default').checked = false;
+            selectCustomColor('#fef08a');
+            document.getElementById('modal-title').textContent = 'New Note';
+        }
+        document.getElementById('note-modal').style.display = 'flex';
+        setTimeout(() => document.getElementById('note-title').focus(), 50);
+    }
+
+    function closeModal() {
+        playPageFlipSound();
+        document.getElementById('note-modal').style.display = 'none';
+        document.getElementById('color-popover').classList.remove('open');
+    }
+
+    function saveNote() {
+        const title = document.getElementById('note-title').value.trim().toUpperCase();
+        const date = document.getElementById('note-date').value || new Date().toISOString().split('T')[0];
+        const text = document.getElementById('note-text').value.trim().toUpperCase();
+        const isEmergency = document.getElementById('note-emergency').checked;
+        const reminderTime = document.getElementById('note-reminder-time').value || null;
+        const editId = document.getElementById('edit-id').value;
+        const waName = document.getElementById('wa-name').value.trim().toUpperCase();
+        const waNumber = sanitizePhone(document.getElementById('wa-number').value);
+        const setDefault = document.getElementById('wa-set-default').checked;
+
+        if (!title && !text) {
+            showToast('Enter Title or Note Content!');
+            return;
+        }
+
+        if (waName && waNumber) {
+            saveContact(waName, waNumber);
+        }
+
+        if (setDefault && waNumber) {
+            localStorage.setItem(DEFAULT_WA_KEY, JSON.stringify({ name: waName, number: waNumber }));
+        }
+
+        let notes = getNotes();
+        if (editId) {
+            notes = notes.map(n => n.id == editId ? {
+                ...n,
+                title: title || 'NOTE',
+                date,
+                text,
+                isEmergency,
+                reminderTime,
+                reminderTriggered: reminderTime !== n.reminderTime ? false : n.reminderTriggered,
+                color: selectedColor,
+                waName,
+                waNumber,
+                updatedAt: Date.now()
+            } : n);
+            showToast('Note Updated!');
+        } else {
+            notes.unshift({
+                id: Date.now(),
+                title: title || 'NOTE',
+                date,
+                text,
+                isEmergency,
+                reminderTime,
+                reminderTriggered: false,
+                color: selectedColor,
+                waName,
+                waNumber,
+                createdAt: Date.now()
+            });
+            showToast('Note Saved!');
+        }
+
+        saveNotes(notes);
+        closeModal();
+        renderNotes();
+    }
+
+    function openReminderModal(id) {
+        closeAllPinMenus();
+        const note = getNotes().find(n => n.id === id);
+        if (!note) return;
+        document.getElementById('reminder-note-id').value = id;
+        document.getElementById('quick-emergency-check').checked = !!note.isEmergency;
+        const input = document.getElementById('reminder-datetime-input');
+        const clearBtn = document.getElementById('clear-reminder-btn');
+
+        if (note.reminderTime) {
+            input.value = note.reminderTime;
+            clearBtn.style.display = 'inline-block';
+        } else {
+            const now = new Date(Date.now() + 5 * 60000);
+            now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+            input.value = now.toISOString().slice(0, 16);
+            clearBtn.style.display = note.isEmergency ? 'inline-block' : 'none';
+        }
+
+        document.getElementById('reminder-modal').style.display = 'flex';
+    }
+
+    function closeReminderModal() {
+        document.getElementById('reminder-modal').style.display = 'none';
+    }
+
+    function saveReminder() {
+        const id = Number(document.getElementById('reminder-note-id').value);
+        const dtVal = document.getElementById('reminder-datetime-input').value || null;
+        const isEmerg = document.getElementById('quick-emergency-check').checked;
+
+        const notes = getNotes().map(n => n.id === id ? {
+            ...n,
+            isEmergency: isEmerg,
+            reminderTime: dtVal,
+            reminderTriggered: false
+        } : n);
+        saveNotes(notes);
+        closeReminderModal();
+        renderNotes();
+        showToast(isEmerg ? 'Emergency Priority Set!' : 'Reminder Saved!');
+    }
+
+    function clearReminder() {
+        const id = Number(document.getElementById('reminder-note-id').value);
+        const notes = getNotes().map(n => n.id === id ? {
+            ...n,
+            isEmergency: false,
+            reminderTime: null,
+            reminderTriggered: false
+        } : n);
+        saveNotes(notes);
+        closeReminderModal();
+        renderNotes();
+        showToast('Reminder Cleared!');
+    }
+
+    // Advanced Notification Queue & Persistent Emergency Alerting
+    function checkReminders() {
+        const nowMs = Date.now();
+        let notes = getNotes();
+        let changed = false;
+
+        notes.forEach(n => {
+            if (n.reminderTime || n.isEmergency) {
+                const targetMs = n.reminderTime ? new Date(n.reminderTime).getTime() : 0;
+                
+                if (n.isEmergency) {
+                    const lastShown = n.emergencyLastShown || 0;
+                    if (nowMs - lastShown >= 60000) { // Repeat every 1 MINUTE
+                        n.emergencyLastShown = nowMs;
+                        changed = true;
+                        queueNotification(n);
+                    }
+                } else if (n.reminderTime && !n.reminderTriggered) {
+                    if (!isNaN(targetMs) && nowMs >= targetMs) {
+                        n.reminderTriggered = true;
+                        changed = true;
+                        queueNotification(n);
+                    }
+                }
+            }
+        });
+
+        if (changed) {
+            saveNotes(notes);
+        }
+    }
+
+    function queueNotification(note) {
+        // Prevent duplicate queuing of the same active alert
+        if (activeQueue.some(item => item.noteId === note.id)) return;
+
+        const container = document.getElementById('notification-queue-container');
+        const alertDiv = document.createElement('div');
+        alertDiv.className = 'sticky-reminder-alert' + (note.isEmergency ? ' is-emergency-alert' : '');
+        alertDiv.dataset.noteId = note.id;
+
+        const badgeText = note.isEmergency ? 'EMERGENCY ALERT' : 'REMINDER ALERT';
+        const timeLabel = note.reminderTime ? formatReminderLabel(note.reminderTime) : 'ACTIVE EMERGENCY';
+
+        const actionHtml = note.isEmergency 
+            ? `<div class="alert-actions-row">
+                 <button type="button" class="alert-btn alert-dismiss-btn" onclick="dismissStickyAlert(${note.id})">OK</button>
+                 <button type="button" class="alert-btn alert-emergency-off-btn" onclick="turnOffEmergencyStatus(${note.id})">EMERGENCY OFF</button>
+               </div>`
+            : `<button type="button" class="alert-dismiss-btn" style="padding:10px;width:100%;" onclick="dismissStickyAlert(${note.id})">OK</button>`;
+
+        alertDiv.innerHTML = `
+            <div class="alert-pin"></div>
+            <div class="alert-top-row">
+                <span>${badgeText}</span>
+                <span>${timeLabel}</span>
+            </div>
+            <div class="alert-title">${escapeHtml(note.title || 'REMINDER')}</div>
+            <div class="alert-body">${escapeHtml(note.text || '')}</div>
+            ${actionHtml}
+        `;
+
+        container.appendChild(alertDiv);
+        activeQueue.push({ noteId: note.id, element: alertDiv });
+
+        setTimeout(() => {
+            alertDiv.classList.add('show');
+        }, 50);
+
+        if ('Notification' in window && Notification.permission === 'granted') {
+            new Notification(note.title || 'DiGi Note', {
+                body: note.text || 'Notification Alert',
+                tag: 'digi-note-' + note.id,
+                requireInteraction: true
+            });
+        }
+    }
+
+    function dismissStickyAlert(noteId) {
+        const itemIndex = activeQueue.findIndex(item => item.noteId === noteId);
+        if (itemIndex === -1) return;
+
+        const item = activeQueue[itemIndex];
+        item.element.classList.remove('show');
+        setTimeout(() => {
+            if (item.element.parentNode) {
+                item.element.parentNode.removeChild(item.element);
+            }
+        }, 350);
+
+        activeQueue.splice(itemIndex, 1);
+    }
+
+    function turnOffEmergencyStatus(noteId) {
+        let notes = getNotes();
+        notes = notes.map(n => n.id === noteId ? {
+            ...n,
+            isEmergency: false,
+            emergencyLastShown: 0
+        } : n);
+        saveNotes(notes);
+        renderNotes();
+        dismissStickyAlert(noteId);
+        showToast('Emergency Status Deactivated!');
+    }
+
+    setInterval(checkReminders, 5000);
+
+    function formatDisplayDate(isoDate) {
+        if (!isoDate) return '';
+        const [y, m, d] = isoDate.split('-');
+        return `${d}/${m}/${y}`;
+    }
+
+    function formatReminderLabel(dtStr) {
+        if (!dtStr) return '';
+        const d = new Date(dtStr);
+        if (isNaN(d.getTime())) return dtStr;
+        const dd = String(d.getDate()).padStart(2, '0');
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const time = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+        return `${dd}/${mm} • ${time}`;
+    }
+
+    function togglePinMenu(e, id) {
+        e.stopPropagation();
+        const targetMenu = document.getElementById(`pin-menu-${id}`);
+        const isAlreadyOpen = targetMenu.classList.contains('open');
+        document.querySelectorAll('.pin-menu.open').forEach(m => m.classList.remove('open'));
+        if (!isAlreadyOpen) {
+            targetMenu.classList.add('open');
+        }
+    }
+
+    function closeAllPinMenus() {
+        document.querySelectorAll('.pin-menu.open').forEach(m => m.classList.remove('open'));
+    }
+
+    // Priority Sorting:
+    // 1. Emergency Reminders FIRST
+    // 2. Today's Notes SECOND (Default when no emergency reminder exists)
+    // 3. Other Dates THIRD
+    function sortNotesByPriority(notes, todayStr) {
+        return [...notes].sort((a, b) => {
+            const aEmerg = a.isEmergency ? 1 : 0;
+            const bEmerg = b.isEmergency ? 1 : 0;
+            if (aEmerg !== bEmerg) return bEmerg - aEmerg;
+
+            const aToday = a.date === todayStr ? 1 : 0;
+            const bToday = b.date === todayStr ? 1 : 0;
+            if (aToday !== bToday) return bToday - aToday;
+
+            if (a.date !== b.date) return b.date.localeCompare(a.date);
+            return (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt);
+        });
+    }
+
+    function renderNotes() {
+        const viewport = document.getElementById('carousel-viewport');
+        const dotsWrap = document.getElementById('carousel-dots');
+        viewport.innerHTML = '';
+        dotsWrap.innerHTML = '';
+
+        let rawNotes = getNotes();
+        const todayStr = new Date().toISOString().split('T')[0];
+
+        if (rawNotes.length === 0) {
+            rawNotes = [{
+                id: Date.now(),
+                title: 'DIGI NOTE',
+                date: todayStr,
+                text: 'TAP + ON THIS CARD TO ADD A NOTE.',
+                color: '#fef08a',
+                isEmergency: false,
+                reminderTime: null,
+                createdAt: Date.now()
+            }];
+            saveNotes(rawNotes);
+        }
+
+        const sortedNotes = sortNotesByPriority(rawNotes, todayStr);
+
+        sortedNotes.forEach((n, index) => {
+            const cardColor = n.color || '#fef08a';
+            const textColor = getContrastTextColor(cardColor);
+
+            const slide = document.createElement('div');
+            slide.className = 'carousel-slide';
+
+            const card = document.createElement('div');
+            card.className = 'note-card' + (n.isEmergency ? ' is-emergency-card' : '');
+            card.style.backgroundColor = cardColor;
+            card.style.color = textColor;
+
+            const dateLabel = n.date === todayStr
+                ? `Today (${formatDisplayDate(n.date)})`
+                : formatDisplayDate(n.date);
+
+            const emergencyRibbon = n.isEmergency
+                ? `<div class="emergency-ribbon">EMERGENCY PRIORITY</div>`
+                : '';
+
+            const reminderBadge = n.reminderTime
+                ? `<div class="reminder-pill">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                    <span>${formatReminderLabel(n.reminderTime)}</span>
+                   </div>`
+                : '<span></span>';
+
+            card.innerHTML = `
+                <button type="button" class="pin-trigger" onclick="togglePinMenu(event, ${n.id})" aria-label="Note Actions"></button>
+                <div class="pin-menu" id="pin-menu-${n.id}" onclick="event.stopPropagation()">
+                    <!-- Copy -->
+                    <button type="button" class="pin-icon-btn" onclick="copyNote(${n.id})" aria-label="Copy" title="Copy">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="6" cy="6" r="3"></circle>
+                            <circle cx="6" cy="18" r="3"></circle>
+                            <line x1="20" y1="4" x2="8.12" y2="15.88"></line>
+                            <line x1="14.47" y1="14.48" x2="20" y2="20"></line>
+                            <line x1="8.12" y1="8.12" x2="12" y2="12"></line>
+                        </svg>
+                    </button>
+                    <!-- Edit -->
+                    <button type="button" class="pin-icon-btn" onclick="openModal(${n.id})" aria-label="Edit" title="Edit">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                        </svg>
+                    </button>
+                    <!-- Reminder / Emergency -->
+                    <button type="button" class="pin-icon-btn bell-btn ${n.isEmergency ? 'emerg-active' : ''}" onclick="openReminderModal(${n.id})" aria-label="Reminder" title="Reminder / Emergency">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                        </svg>
+                    </button>
+                    <!-- Download PNG -->
+                    <button type="button" class="pin-icon-btn png-btn" onclick="downloadPNG(${n.id})" aria-label="PNG Image" title="PNG Image">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                            <polyline points="21 15 16 10 5 21"></polyline>
+                        </svg>
+                    </button>
+                    <!-- WhatsApp Share -->
+                    <button type="button" class="pin-icon-btn wa-btn" onclick="shareWhatsApp(${n.id})" aria-label="WhatsApp" title="WhatsApp">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+                        </svg>
+                    </button>
+                    <!-- Delete -->
+                    <button type="button" class="pin-icon-btn del-btn" onclick="confirmDelete(${n.id})" aria-label="Delete" title="Delete">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="3 6 5 6 21 6"></polyline>
+                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                            <line x1="10" y1="11" x2="10" y2="17"></line>
+                            <line x1="14" y1="11" x2="14" y2="17"></line>
+                        </svg>
+                    </button>
+                </div>
+                <div class="note-scroll-area">
+                    ${emergencyRibbon}
+                    <div class="note-header">
+                        <div class="note-title">${escapeHtml(n.title)}</div>
+                        <div class="note-date">${dateLabel}</div>
+                    </div>
+                    <div class="note-body">${escapeHtml(n.text)}</div>
+                </div>
+                <div class="note-footer-meta">
+                    ${reminderBadge}
+                </div>
+                <button type="button" class="card-plus-btn" onclick="openModal()" aria-label="New Note">+</button>
+            `;
+
+            slide.appendChild(card);
+            viewport.appendChild(slide);
+
+            const dot = document.createElement('span');
+            dot.className = 'dot-ind' + (index === 0 ? ' active' : '');
+            dot.onclick = () => {
+                viewport.scrollTo({ left: index * viewport.clientWidth, behavior: 'smooth' });
+            };
+            dotsWrap.appendChild(dot);
+        });
+
+        lastActiveSlideIndex = 0;
+        viewport.scrollLeft = 0;
+    }
+
+    function updateActiveDot() {
+        const viewport = document.getElementById('carousel-viewport');
+        const dots = document.querySelectorAll('.dot-ind');
+        if (!viewport || dots.length === 0) return;
+        const idx = Math.round(viewport.scrollLeft / viewport.clientWidth);
+        if (idx !== lastActiveSlideIndex) {
+            lastActiveSlideIndex = idx;
+            playPageFlipSound();
+        }
+        dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+    }
+
+    function copyNote(id) {
+        closeAllPinMenus();
+        const note = getNotes().find(n => n.id === id);
+        if (!note) return;
+        navigator.clipboard.writeText(`${note.title}\n${note.text}`).then(() => {
+            showToast('Copied!');
+        });
+    }
+
+    function confirmDelete(id) {
+        closeAllPinMenus();
+        deleteId = id;
+        document.getElementById('delete-modal').style.display = 'flex';
+    }
+
+    function closeDeleteModal() {
+        document.getElementById('delete-modal').style.display = 'none';
+        deleteId = null;
+    }
+
+    function executeDelete() {
+        if (!deleteId) return;
+        const notes = getNotes().filter(n => n.id !== deleteId);
+        saveNotes(notes);
+        closeDeleteModal();
+        renderNotes();
+        showToast('Deleted!');
+    }
+
+    async function generateNotePNGCanvas(id) {
+        const note = getNotes().find(item => item.id === id);
+        if (!note) return null;
+
+        const cardColor = note.color || '#fef08a';
+        const textColor = getContrastTextColor(cardColor);
+
+        const wrapper = document.createElement('div');
+        wrapper.style.position = 'fixed';
+        wrapper.style.left = '-9999px';
+        wrapper.style.top = '0';
+        wrapper.style.width = '420px';
+        wrapper.style.padding = '24px 18px 18px 18px';
+        wrapper.style.background = '#05080f';
+        document.body.appendChild(wrapper);
+
+        wrapper.innerHTML = `
+            <div style="
+                position: relative;
+                background: ${cardColor};
+                border: 1px solid rgba(255, 255, 255, 0.25);
+                border-radius: 10px 10px 28px 10px;
+                padding: 28px 20px 20px 20px;
+                color: ${textColor};
+                font-family: 'Poppins', 'Noto Sans Malayalam', sans-serif;
+                box-shadow: 0 16px 36px rgba(0, 0, 0, 0.72);
+            ">
+                <div style="
+                    position: absolute;
+                    top: -12px;
+                    left: 50%;
+                    transform: translateX(-50%);
+                    width: 24px;
+                    height: 24px;
+                    border-radius: 50%;
+                    background: radial-gradient(circle at 35% 30%, #fca5a5, #ef4444 55%, #7f1d1d 100%);
+                    box-shadow: 0 4px 8px rgba(0,0,0,0.65);
+                "></div>
+                ${note.isEmergency ? `<div style="display:inline-block;background:#dc2626;color:#fff;font-size:0.7rem;font-weight:800;padding:3px 10px;border-radius:999px;margin-bottom:8px;">EMERGENCY PRIORITY</div>` : ''}
+                <div style="
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: flex-start;
+                    gap: 10px;
+                    padding-bottom: 10px;
+                    margin-bottom: 12px;
+                    border-bottom: 1.5px dashed ${textColor};
+                ">
+                    <div style="font-size: 1.25rem; font-weight: 800; line-height: 1.3; word-break: break-word;">
+                        ${escapeHtml(note.title)}
+                    </div>
+                    <div style="
+                        font-size: 0.85rem;
+                        font-weight: 700;
+                        padding: 3px 10px;
+                        border-radius: 7px;
+                        background: rgba(0, 0, 0, 0.14);
+                        white-space: nowrap;
+                    ">
+                        ${formatDisplayDate(note.date)}
+                    </div>
+                </div>
+                <div style="
+                    font-size: 1.05rem;
+                    font-weight: 600;
+                    line-height: 1.6;
+                    white-space: pre-wrap;
+                    word-break: break-word;
+                    margin-bottom: 20px;
+                ">${escapeHtml(note.text)}</div>
+                <div style="
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    font-size: 0.78rem;
+                    opacity: 0.75;
+                    border-top: 1px solid rgba(0, 0, 0, 0.15);
+                    padding-top: 8px;
+                    font-weight: 700;
+                ">
+                    <span>DiGi Note</span>
+                    <span>DiGi HuB</span>
+                </div>
+            </div>
+        `;
+
+        const canvas = await html2canvas(wrapper, {
+            scale: 3,
+            useCORS: true,
+            backgroundColor: '#05080f'
+        });
+
+        document.body.removeChild(wrapper);
+        return canvas;
+    }
+
+    async function downloadPNG(id) {
+        closeAllPinMenus();
+        showToast('Generating HD PNG...');
+        const canvas = await generateNotePNGCanvas(id);
+        if (!canvas) return;
+        const link = document.createElement('a');
+        link.download = `DiGi_Note_${id}.png`;
+        link.href = canvas.toDataURL('image/png', 1.0);
+        link.click();
+        showToast('PNG Downloaded!');
+    }
+
+    async function shareWhatsApp(id) {
+        closeAllPinMenus();
+        const note = getNotes().find(n => n.id === id);
+        if (!note) return;
+
+        const defaultWa = JSON.parse(localStorage.getItem(DEFAULT_WA_KEY) || 'null');
+        const targetPhone = sanitizePhone(note.waNumber || (defaultWa && defaultWa.number) || '');
+
+        showToast('Preparing HD PNG...');
+        const canvas = await generateNotePNGCanvas(id);
+        if (!canvas) return;
+
+        canvas.toBlob(async (blob) => {
+            if (!blob) return;
+            const file = new File([blob], `DiGi_Note_${id}.png`, { type: 'image/png' });
+
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                try {
+                    await navigator.share({ files: [file] });
+                    return;
+                } catch (err) {
+                    if (err.name === 'AbortError') return;
+                }
+            }
+
+            const link = document.createElement('a');
+            link.download = `DiGi_Note_${id}.png`;
+            link.href = canvas.toDataURL('image/png', 1.0);
+            link.click();
+
+            if (targetPhone) {
+                showToast('PNG Downloaded — Opening WhatsApp...');
+                window.open(`https://wa.me/${targetPhone}`, '_blank');
+            } else {
+                showToast('HD PNG Downloaded — Attach in WhatsApp');
+            }
+        }, 'image/png', 1.0);
+    }
+
+    function escapeHtml(str) {
+        if (!str) return '';
+        return str.replace(/[&<>"']/g, m => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#039;'
+        })[m]);
+    }
+
+    renderNotes();
+</script>
+
+</body>
+</html>
